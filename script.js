@@ -217,9 +217,6 @@ function resolveTask() {
     if (tid === 3 && d3BuffForTask3) {
         log += `<p style='color:var(--primary); font-weight:bold; border-top:1px solid #eee; padding-top:10px;'>🎲 任務紅利：本回合您總計額外領取 1 顆 d3 骰子。</p>`;
     }
-    if (tid === 6) {
-        log += `<p style='color:var(--primary); font-weight:bold;'>🎁 任務效果：每位玩家請領取 1 張管理祕訣卡。</p>`;
-    }
 
     openModal("結算結果報告", log, () => nextRound());
 }
