@@ -134,91 +134,136 @@ function goToTaskStep2() {
     gameData.selectedEmployees = [];
     [1,2,3,4].forEach(d => { if(document.getElementById(`select-d${d}`).classList.contains('active')) gameData.selectedEmployees.push(d); });
     
-    if(gameData.selectedEmployees.length === 0) return alert("請至少選擇一位員工");
-    if(gameData.currentTask.limitOne && gameData.selectedEmployees.length > 1) return alert("任務 8 限制：本回合僅能選擇一位員工。");
+    if(gameData.selectedEmployees.length === 0) return alert("請至少選擇一位宣告上場的員工");
+    if(gameData.currentTask.limitOne && gameData.selectedEmployees.length > 1) return alert("⚠️ 任務 8 限制：本回合僅能指派一名員工上場！");
 
     const grid = document.getElementById('diagnosis-grid');
-    grid.innerHTML = `<p class="zone-hint" style="color:var(--primary); font-weight:bold;">💡 點選您對該員工「實際出牌」的狀況 (灰➔綠➔紅)：</p>`;
+    grid.innerHTML = ""; // 移除多餘的提示文字，讓介面更簡潔
+
     gameData.selectedEmployees.forEach(d => {
         const ans = gameData.currentTask.answers['D'+d];
         grid.innerHTML += `
             <div class="diagnosis-row">
                 <span class="d-label">對 D${d} 員工 (正確應為 S${d})：</span>
                 <div class="btn-group">
-                    <button class="style-btn" onclick="toggleStyleState(this)">[${ans[0]}] 卡</button>
-                    <button class="style-btn" onclick="toggleStyleState(this)">[${ans[1]}] 卡</button>
+                    <button class="style-btn" onclick="toggleStyleState(this, ${d})">${ans[0]}</button>
+                    <!-- 任務 5 限制僅能用一張 -->
+                    ${gameData.currentTask.onlyHalf ? '' : `<button class="style-btn" onclick="toggleStyleState(this, ${d})">${ans[1]}</button>`}
                 </div>
             </div>`;
     });
 
     const step2Extra = document.getElementById('step2-extra-action');
-    step2Extra.innerHTML = (gameData.currentTaskId === 7) ? `<button class="confirm-btn" style="background:var(--primary); margin-top:10px;" onclick="nextRound(false, true)">放棄領導 (聲望 +1)</button>` : "";
+    step2Extra.innerHTML = (gameData.currentTaskId === 7) ? `<button class="ghost-btn" style="color:var(--primary); border-style:solid; border-width:2px;" onclick="nextRound(false, true)">放棄領導 (聲望 +1)</button>` : "";
     showPage('task-step2');
 }
 
 function resolveTask() {
-    let log = "";
     let misalignedAny = false;
-    let d3BuffForTask3 = false; // 任務 3 用
-    const rows = document.querySelectorAll('.diagnosis-row');
+    let d3BuffForTask3 = false;
     const tid = gameData.currentTaskId;
+
+    // 移除了 totalD8
+    let totalD3 = 0, totalD6 = 0, repChange = 0;
+    let hasD6Times2 = false, hasD6Plus2 = false;
+
+    let detailsLog = "<div class='details-section'>";
+    const rows = document.querySelectorAll('.diagnosis-row');
 
     rows.forEach((row, idx) => {
         const dLevel = gameData.selectedEmployees[idx];
         const correctCount = row.querySelectorAll('.style-btn.correct').length;
         const wrongCount = row.querySelectorAll('.style-btn.wrong').length;
         const ansData = gameData.currentTask.answers['D'+dLevel];
-        const totalPlayed = correctCount + wrongCount; // 檢查是否有按按鈕
+        const totalPlayed = correctCount + wrongCount;
 
-        // 任務 3 判定：只要有派遣且沒出錯，就標記觸發
         if (tid === 3 && (correctCount >= 1 && wrongCount === 0)) d3BuffForTask3 = true;
 
         if (totalPlayed === 0) {
-            // --- 情況 A：有選員工但沒點任何卡片 (視為失誤) ---
-            log += `<div class='result-item' style='margin-bottom:15px; border-bottom:1px solid #eee; padding-bottom:10px;'>
-                        <strong>D${dLevel} 員工：</strong><span style='color:#666; font-weight:bold;'>未派遣出牌</span><br>
-                        ➔ 未偵測到管理行動，本回合無產出，<b style='color:var(--danger);'></b><br>
-                    </div>`;
-            misalignedAny = true;
+            // 修正：未出牌不扣聲望，僅無產出
+            detailsLog += `
+                <div class='result-item'>
+                    <div class='res-header'><strong>D${dLevel} 員工：</strong><span class='badge grey'>未出牌</span></div>
+                    <div class='res-outcome'>➔ 無產出，聲望不變</div>
+                </div>`;
         } else if (wrongCount > 0) {
-            // --- 情況 B：嚴重錯位 (點到紅色) ---
-            let penalty = 1; 
-            log += `<div class='result-item' style='margin-bottom:15px; border-bottom:1px solid #eee; padding-bottom:10px;'>
-                        <strong>D${dLevel} 員工：</strong><span style='color:var(--danger); font-weight:bold;'>嚴重錯位</span><br>
-                        ➔ 無產出，<b style='color:var(--danger);'>主管聲望 -${penalty}</b><br>
-                        <p style='font-size:0.85rem; color:#444; margin-top:5px;'><b>應採取的正確行為：</b>${ansData[2]}</p>
-                    </div>`;
+            let penalty = (tid === 10) ? 3 : 1; 
+            detailsLog += `
+                <div class='result-item'>
+                    <div class='res-header'><strong>D${dLevel} 員工：</strong><span class='badge red'>嚴重錯位</span></div>
+                    <div class='res-outcome'>➔ 無產出，<b class='danger'>聲望 -${penalty}</b></div>
+                    <div class='res-hint'><b>應採取的正確行為：</b>${ansData[2]}</div>
+                </div>`;
             misalignedAny = true;
+            repChange -= penalty;
         } else if (correctCount === 2) {
-            // --- 情況 C：完美匹配 (雙卡皆綠) ---
             let rep = (tid === 2) ? 2 : 1;
-            let dice = "d6 骰子一顆";
-            if (tid === 4) dice = "投擲步數 + 2 步";
+            let diceText = "<b class='dice-tag'>d6</b> 骰子";
+            
+            if (tid === 4) { diceText = "<b class='dice-tag'>d6</b> (步數+2)"; totalD6++; hasD6Plus2 = true; }
+            else if (tid === 5) { diceText = "<b class='dice-tag'>d3</b> 骰子"; totalD3++; }
+            else if (tid === 9) { diceText = "<b class='dice-tag'>d6</b> (步數x2)"; totalD6++; hasD6Times2 = true; }
+            else { totalD6++; }
 
-            log += `<div class='result-item' style='margin-bottom:15px; border-bottom:1px solid #eee; padding-bottom:10px;'>
-                        <strong>D${dLevel} 員工：</strong><span style='color:var(--success); font-weight:bold;'>完美匹配</span><br>
-                        ➔ 獲得 ${dice}，<b style='color:var(--success);'>主管聲望 +${rep}</b><br>
-                        <p style='font-size:0.85rem; color:#444; margin-top:5px;'><b>管理行為舉例：</b>${ansData[2]}</p>
-                    </div>`;
+            detailsLog += `
+                <div class='result-item'>
+                    <div class='res-header'><strong>D${dLevel} 員工：</strong><span class='badge green'>完美匹配</span></div>
+                    <div class='res-outcome'>➔ 獲得 ${diceText}，<b class='success'>聲望 +${rep}</b></div>
+                    <div class='res-hint'><b>管理行為舉例：</b>${ansData[2]}</div>
+                </div>`;
+            repChange += rep;
         } else if (correctCount === 1) {
-            // --- 情況 D：半對保底 (單卡正確) ---
-            log += `<div class='result-item' style='margin-bottom:15px; border-bottom:1px solid #eee; padding-bottom:10px;'>
-                        <strong>D${dLevel} 員工：</strong><span style='color:var(--warning); font-weight:bold;'>半對保底</span><br>
-                        ➔ 獲得 d3 骰子一顆<br>
-                        <p style='font-size:0.85rem; color:#444; margin-top:5px;'><b>正確管理行為舉例：</b>${ansData[2]}</p>
-                    </div>`;
+            let diceText = "<b class='dice-tag'>d3</b> 骰子";
+            if (tid === 8) { diceText = "<b class='dice-tag'>d6</b> 骰子"; totalD6++; }
+            else { totalD3++; }
+
+            detailsLog += `
+                <div class='result-item'>
+                    <div class='res-header'><strong>D${dLevel} 員工：</strong><span class='badge orange'>半對保底</span></div>
+                    <div class='res-outcome'>➔ 獲得 ${diceText}</div>
+                    <div class='res-hint'><b>正確管理行為舉例：</b>${ansData[2]}</div>
+                </div>`;
         }
     });
+    detailsLog += "</div>";
 
-    // === 全局效果提示區 ===
+    // === 全局獎勵結算 ===
+    let extraLog = "";
     if (tid === 1 && gameData.selectedEmployees.length > 1) {
-        log += `<p style='color:var(--primary); font-weight:bold;'>✨ 任務加成：多名員工管理，聲望額外 +1 點。</p>`;
+        repChange += 1;
+        extraLog += `<div class='extra-buff'>✨ 任務 1 加成：多員工管理，<b class='success'>聲望額外 +1</b></div>`;
     }
     if (tid === 3 && d3BuffForTask3) {
-        log += `<p style='color:var(--primary); font-weight:bold; border-top:1px solid #eee; padding-top:10px;'>🎲 任務紅利：本回合您總計額外領取 1 顆 d3 骰子。</p>`;
+        totalD3 += 1;
+        extraLog += `<div class='extra-buff'>🎲 任務 3 紅利：總計額外領取 <b class='dice-tag'>d3 x 1</b> 骰子</div>`;
     }
+    if (tid === 6) extraLog += `<div class='extra-buff'>🎁 任務 6 獎勵：領取 1 張管理祕訣卡</div>`;
 
-    openModal("結算結果報告", log, () => nextRound());
+    // === 組合總結算面版 (修正骰子顯示順序) ===
+    let summaryHtml = `
+        <div class="summary-box">
+            <h3 style="margin:0 0 10px 0; color:#333; text-align:center;">🏆 本回合總結算</h3>
+            <div class="summary-grid">
+                <div class="summary-item">
+                    <span>獲得骰子</span>
+                    <div class="dice-collection">
+                        ${totalD6 > 0 ? `<span class="dice-badge d6">d6 x ${totalD6} ${hasD6Times2 ? '(點數x2)' : (hasD6Plus2 ? '(步數+2)' : '')}</span>` : ''}
+                        ${totalD3 > 0 ? `<span class="dice-badge d3">d3 x ${totalD3}</span>` : ''}
+                        ${(totalD6===0 && totalD3===0) ? '<span style="color:#999; font-size:0.9rem;">無產出</span>' : ''}
+                    </div>
+                </div>
+                <div class="summary-item">
+                    <span>聲望變動</span>
+                    <div class="rep-value ${repChange > 0 ? 'success' : (repChange < 0 ? 'danger' : '')}">
+                        ${repChange > 0 ? '+' : ''}${repChange}
+                    </div>
+                </div>
+            </div>
+            ${extraLog}
+        </div>
+    `;
+
+    openModal("結算報告", summaryHtml + detailsLog, () => nextRound());
 }
 
 // ==========================================
