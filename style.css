@@ -4,26 +4,26 @@
 :root {
     --bg: #ffffff;
     --bg-alt: #f8f9fa;
-    --primary: #007bff;      /* 品牌藍 */
-    --success: #28a745;      /* 正確/完美匹配綠 */
-    --warning: #f0ad4e;      /* 半對警告橘 */
-    --danger: #d9534f;       /* 錯誤/嚴重錯位紅 */
-    --text-main: #212529;    /* 主要文字 */
-    --text-sub: #6c757d;     /* 次要文字 */
-    --border: #e9ecef;       /* 邊框色 */
+    --primary: #007bff;
+    --success: #28a745;
+    --warning: #f0ad4e;
+    --danger: #d9534f;
+    --text-main: #212529;
+    --text-sub: #6c757d;
+    --border: #e9ecef;
     --shadow: 0 4px 15px rgba(0,0,0,0.06); 
     --radius: 14px;
 }
 
 * {
     box-sizing: border-box;
-    -webkit-tap-highlight-color: transparent; /* 移除手機端點擊閃爍 */
+    -webkit-tap-highlight-color: transparent;
 }
 
 body {
     margin: 0;
     padding: 0;
-    background-color: #333; /* 桌面端外圍背景 */
+    background-color: #333;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Microsoft JhengHei", sans-serif;
     display: flex;
     justify-content: center;
@@ -31,18 +31,14 @@ body {
     -webkit-font-smoothing: antialiased;
 }
 
-/* 頁面切換動畫 */
 @keyframes fadeIn {
-    from { opacity: 0; transform: translateY(10px); }
+    from { opacity: 0; transform: translateY(8px); }
     to { opacity: 1; transform: translateY(0); }
 }
 
-/* ==========================================
-   2. 手機容器與全局佈局
-   ========================================== */
 .mobile-wrapper {
     width: 100%;
-    max-width: 480px; /* 模擬手機寬度 */
+    max-width: 480px;
     height: 100vh;
     background-color: var(--bg-alt);
     display: flex;
@@ -68,304 +64,168 @@ header {
 .content-scroll {
     flex: 1;
     overflow-y: auto;
-    padding-bottom: 40px;
+    padding-bottom: 30px;
 }
 
 .page {
-    padding: 20px;
-    animation: fadeIn 0.3s ease;
+    padding: 16px;
+    animation: fadeIn 0.25s ease;
 }
 
-/* ==========================================
-   3. 標題與選單卡片
-   ========================================== */
 .round-indicator { 
     background: #212529; color: #fff; 
     padding: 6px 14px; border-radius: 10px; 
     text-align: center; min-width: 70px; 
 }
-.round-label { font-size: 0.65rem; display: block; opacity: 0.8; font-weight: bold; letter-spacing: 0.5px; }
+.round-label { font-size: 0.65rem; display: block; opacity: 0.8; font-weight: bold; }
 .round-value { font-size: 1.2rem; font-weight: 800; }
-
-.app-title { font-weight: 800; font-size: 1.1rem; color: #000; letter-spacing: 0.5px; }
+.app-title { font-weight: 800; font-size: 1.1rem; color: #000; }
 .welcome-text { font-size: 0.95rem; color: var(--text-sub); margin: 10px 0 20px 5px; text-align: center; }
 
 .menu-stack { display: flex; flex-direction: column; gap: 16px; }
 .menu-card {
-    background: #fff; border: 1px solid var(--border); padding: 25px; border-radius: 20px;
-    display: flex; align-items: center; cursor: pointer; transition: 0.2s; box-shadow: var(--shadow); text-align: left;
+    background: #fff; border: 1px solid var(--border); padding: 22px; border-radius: 20px;
+    display: flex; align-items: center; cursor: pointer; transition: 0.15s; box-shadow: var(--shadow); text-align: left;
 }
 .menu-card:active { transform: scale(0.97); background: #f8f9fa; }
-.menu-icon { font-size: 2.5rem; margin-right: 20px; }
+.menu-icon { font-size: 2.3rem; margin-right: 18px; }
 .menu-info { flex: 1; }
-.menu-title { display: block; font-weight: bold; font-size: 1.2rem; color: #000; }
+.menu-title { display: block; font-weight: bold; font-size: 1.15rem; color: #000; }
 .menu-desc { font-size: 0.85rem; color: var(--text-sub); margin-top: 4px; }
 
 /* ==========================================
-   4. 代碼輸入與掃描器 (解決跑版問題)
+   簡潔乾淨的相機畫面 (無多餘遮罩與動畫)
    ========================================== */
-.qr-reader { 
-    width: 100%; 
-    height: 35vh; /* 核心修正：將固定高度改為視窗高度的 35%，確保各種手機都不會爆框 */
-    max-height: 250px; /* 最高不超過 250px */
-    border-radius: 16px; 
-    overflow: hidden; 
-    background: #000; 
-    margin-bottom: 15px; 
-    border: 1px solid var(--border); 
+.scanner-container {
+    width: 100%;
+    height: 220px;
+    background: #000;
+    border-radius: 16px;
+    overflow: hidden;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    border: 2px solid var(--border);
 }
 
-/* 確保 HTML5 QR Code 套件產生的影片能填滿且不變形 */
-.qr-reader video {
-    object-fit: cover !important;
-    width: 100% !important;
-    height: 100% !important;
+.scanner-container video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.scan-status-text {
+    text-align: center;
+    font-size: 0.9rem;
+    font-weight: bold;
+    color: var(--primary);
+    margin: 10px 0;
 }
 
 .manual-code-zone {
     background: #fff; 
-    padding: 20px; 
-    border-radius: 20px; 
+    padding: 18px; 
+    border-radius: 18px; 
     box-shadow: var(--shadow); 
     border: 1px solid var(--border); 
-    margin: 10px 0 20px 0;
+    margin-top: 10px;
 }
 
-.input-label { 
-    display: block; 
-    font-size: 0.9rem; 
-    color: #444; 
-    margin-bottom: 12px; 
-    font-weight: bold; 
-}
-
-.input-group { 
-    display: flex; 
-    gap: 10px; 
-    height: 55px; /* 鎖定輸入框與按鈕的整體高度 */
-}
-
+.input-label { display: block; font-size: 0.85rem; color: #555; margin-bottom: 10px; font-weight: bold; }
+.input-group { display: flex; gap: 10px; height: 50px; }
 .input-group input {
-    flex: 1; 
-    padding: 10px; 
-    border: 2px solid var(--border); 
-    border-radius: 12px;
-    font-size: 1.3rem; 
-    text-align: center; 
-    font-weight: bold; 
-    font-family: monospace;
-    letter-spacing: 2px; 
-    background: #fcfcfc;
-    /* 防止在小手機上文字被裁切 */
-    min-width: 0; 
+    flex: 1; padding: 10px; border: 2px solid var(--border); border-radius: 12px;
+    font-size: 1.3rem; text-align: center; font-weight: bold; font-family: monospace;
+    letter-spacing: 2px; background: #fafafa; min-width: 0;
 }
+.input-group input:focus { border-color: var(--primary); background: #fff; outline: none; }
+.action-btn { background: var(--primary); color: #fff; border: none; padding: 0 20px; border-radius: 12px; font-weight: bold; font-size: 1rem; cursor: pointer; }
+.ghost-btn { background: none; border: 1.5px dashed #bbb; width: 100%; padding: 12px; border-radius: 12px; color: #888; font-weight: bold; cursor: pointer; font-size: 0.9rem; }
+.ghost-btn:active { background: #eee; }
 
-.input-group input:focus { 
-    border-color: var(--primary); 
-    background: #fff; 
-    outline: none; 
-}
+.back-btn { background: none; border: none; color: var(--primary); font-weight: bold; margin-bottom: 12px; cursor: pointer; padding: 0; font-size: 1rem; }
+.confirm-btn { width: 100%; padding: 16px; background: #212529; color: #fff; border: none; border-radius: 14px; font-weight: bold; font-size: 1.05rem; margin-top: 18px; cursor: pointer; }
+.confirm-btn:active { background: #000; }
+.step-title { font-size: 1.25rem; font-weight: 800; border-bottom: 4px solid var(--primary); padding-bottom: 6px; margin-bottom: 18px; }
 
-.action-btn { 
-    background: var(--primary); 
-    color: #fff; 
-    border: none; 
-    padding: 0 20px; 
-    border-radius: 12px; 
-    font-weight: bold; 
-    font-size: 1rem; 
-    white-space: nowrap; /* 確保按鈕文字不會斷行 */
-    cursor: pointer;
-}
-
-/* ==========================================
-   特殊按鈕：不出牌/管理沉澱 (跑版修正)
-   ========================================== */
-.ghost-btn { 
-    background: none; 
-    border: 1.5px dashed #bbb; 
-    width: 100%; 
-    padding: 14px 10px; 
-    border-radius: 12px; 
-    color: #888; 
-    font-weight: bold; 
-    margin-top: 20px; /* 縮小與上方輸入框的間距 */
-    transition: 0.2s; 
-    cursor: pointer; 
-    font-size: 0.95rem; 
-}
-
-.ghost-btn:active { 
-    background: #f8f9fa; 
-    border-color: #999; 
-    color: #666; 
-}
-
-/* ==========================================
-   5. 流程控制與通用按鈕
-   ========================================== */
-.step-title { font-size: 1.3rem; font-weight: 800; border-bottom: 4px solid var(--primary); padding-bottom: 8px; margin-bottom: 20px; }
-.zone-hint { font-size: 0.95rem; color: var(--text-sub); margin-bottom: 15px; font-weight: bold; }
-
-.action-btn { background: var(--primary); color: #fff; border: none; padding: 0 20px; border-radius: 12px; font-weight: bold; font-size: 1rem; }
-.back-btn { background: none; border: none; color: var(--primary); font-weight: bold; margin-bottom: 15px; cursor: pointer; padding: 0; font-size: 1rem; }
-.confirm-btn { width: 100%; padding: 18px; background: #212529; color: #fff; border: none; border-radius: 15px; font-weight: bold; font-size: 1.1rem; margin-top: 20px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
-.confirm-btn:active { background: #000; transform: translateY(1px); }
-.ghost-btn { background: none; border: 1.5px dashed #bbb; width: 100%; padding: 16px; border-radius: 15px; color: #888; font-weight: bold; margin-top: 25px; transition: 0.2s; cursor: pointer; font-size: 1rem; }
-.ghost-btn:active { background: #f8f9fa; border-color: #999; color: #666; }
-
-/* ==========================================
-   6. 員工選擇區 (Step 1)
-   ========================================== */
-.selection-stack { display: flex; flex-direction: column; gap: 12px; }
+/* 步驟 1 選人 */
+.selection-stack { display: flex; flex-direction: column; gap: 10px; }
 .selection-item {
-    background: #fff; border: 1px solid var(--border); padding: 20px; border-radius: 16px;
-    display: flex; align-items: center; gap: 15px; cursor: pointer; transition: 0.2s; box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+    background: #fff; border: 1px solid var(--border); padding: 16px; border-radius: 14px;
+    display: flex; align-items: center; gap: 14px; cursor: pointer; transition: 0.15s;
 }
-.selection-item.active { border-color: var(--primary); background: #f0f7ff; box-shadow: 0 4px 12px rgba(0,123,255,0.1); }
+.selection-item.active { border-color: var(--primary); background: #f0f7ff; }
 .check-circle {
-    width: 26px; height: 26px; border: 2px solid #dee2e6; border-radius: 50%;
-    display: flex; align-items: center; justify-content: center; font-size: 0.9rem; color: transparent; font-weight: bold;
+    width: 24px; height: 24px; border: 2px solid #ccc; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; font-size: 0.85rem; color: transparent; font-weight: bold;
 }
 .selection-item.active .check-circle { background: var(--primary); border-color: var(--primary); color: #fff; }
 
-/* ==========================================
-   7. 出牌判定區與三態按鈕 (Step 2)
-   ========================================== */
-.diagnosis-row { background: #fff; border: 1px solid var(--border); border-radius: 18px; padding: 20px; margin-bottom: 15px; box-shadow: var(--shadow); }
-.d-label { font-weight: bold; font-size: 1.05rem; margin-bottom: 14px; display: block; color: var(--primary); }
-.btn-group { display: flex; gap: 12px; }
-
-/* 出牌按鈕三態設計 */
+/* 步驟 2 出牌判定 */
+.diagnosis-row { background: #fff; border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-bottom: 12px; }
+.d-label { font-weight: bold; font-size: 1rem; margin-bottom: 12px; display: block; color: var(--primary); }
+.btn-group { display: flex; gap: 10px; }
 .style-btn {
-    flex: 1; padding: 20px 10px; border-radius: 12px; border: 2px solid #dee2e6;
-    background: #f8f9fa; font-weight: 800; font-size: 1.05rem; color: #6c757d;
-    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); cursor: pointer;
+    flex: 1; padding: 16px 8px; border-radius: 12px; border: 2px solid #dee2e6;
+    background: #f8f9fa; font-weight: 800; font-size: 1rem; color: #6c757d; cursor: pointer;
 }
-.style-btn:active { transform: scale(0.96); }
-.style-btn.correct { background-color: var(--success) !important; color: #fff !important; border-color: var(--success) !important; box-shadow: 0 4px 10px rgba(40, 167, 69, 0.3); }
-.style-btn.wrong { background-color: var(--danger) !important; color: #fff !important; border-color: var(--danger) !important; box-shadow: 0 4px 10px rgba(217, 83, 79, 0.3); }
+.style-btn.correct { background-color: var(--success) !important; color: #fff !important; border-color: var(--success) !important; }
+.style-btn.wrong { background-color: var(--danger) !important; color: #fff !important; border-color: var(--danger) !important; }
 
-/* 出牌指引圖例 */
-.guide-box { background: #fff; border: 1px solid var(--border); padding: 15px; border-radius: 12px; margin-bottom: 20px; box-shadow: var(--shadow); display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
-.guide-legend { display: flex; justify-content: space-around; align-items: center; width: 100%; margin-bottom: 5px; }
-.guide-item { font-size: 0.85rem; font-weight: bold; display: flex; align-items: center; gap: 6px; color: var(--text-main); }
-.dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
-.grey { background: #e9ecef; border: 1px solid #ced4da; }
+.guide-box { background: #fff; border: 1px solid var(--border); padding: 12px; border-radius: 12px; margin-bottom: 16px; }
+.guide-legend { display: flex; justify-content: space-around; margin-top: 6px; }
+.guide-item { font-size: 0.8rem; font-weight: bold; display: flex; align-items: center; gap: 5px; }
+.dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+.grey { background: #dee2e6; }
 .green { background: var(--success); }
 .red { background: var(--danger); }
-.hint-text { text-align: center; font-size: 0.85rem; color: var(--primary); margin: 0; font-weight: bold; width: 100%; }
+.hint-text { text-align: center; font-size: 0.85rem; color: var(--primary); margin: 0; font-weight: bold; }
 
-/* ==========================================
-   8. 行政挑戰 (單選紅綠框)
-   ========================================== */
-.d-level-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin: 25px 0; }
+/* 行政挑戰 */
+.d-level-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 20px 0; }
 .d-btn {
-    padding: 22px 15px; border-radius: 16px; border: 3px solid var(--border);
-    background: #fff; font-weight: 800; font-size: 1.3rem; color: var(--text-main);
-    box-shadow: 0 4px 10px rgba(0,0,0,0.04); transition: all 0.2s ease; cursor: pointer;
+    padding: 18px; border-radius: 14px; border: 2px solid var(--border);
+    background: #fff; font-weight: 800; font-size: 1.2rem; cursor: pointer;
 }
-.d-btn:active { transform: scale(0.95); }
-
-/* 選對/選錯的狀態 */
-.d-btn.btn-correct { border-color: var(--success) !important; background-color: #f0fff4 !important; color: var(--success) !important; box-shadow: 0 0 15px rgba(40, 167, 69, 0.2); }
+.d-btn.btn-correct { border-color: var(--success) !important; background-color: #f0fff4 !important; color: var(--success) !important; }
 .d-btn.btn-wrong { border-color: var(--danger) !important; background-color: #fff5f5 !important; color: var(--danger) !important; }
+.admin-reveal { background: #f1f8ff; border-radius: 16px; padding: 18px; border-left: 5px solid var(--primary); margin-top: 15px; }
 
-.admin-reveal { background: #f1f8ff; border-radius: 18px; padding: 22px; border-left: 6px solid var(--primary); margin-top: 20px; box-shadow: var(--shadow); }
-
-/* ==========================================
-   9. 彈窗與結算面版 (修復超出螢幕問題)
-   ========================================== */
+/* 彈窗與結算 */
 .modal-overlay {
     position: fixed; top: 0; left: 0; width: 100%; height: 100%;
     background: rgba(0,0,0,0.6); z-index: 2000;
     display: flex; align-items: center; justify-content: center; backdrop-filter: blur(4px);
 }
-
 .modal-window {
-    background: #fff; 
-    width: 88%; 
-    max-width: 380px; 
-    border-radius: 24px; 
-    padding: 25px; 
-    text-align: center; 
-    box-shadow: 0 10px 40px rgba(0,0,0,0.3);
-    
-    /* 核心修復：限制 Modal 最大高度，並使用 Flex 排版 */
-    max-height: 85vh; 
-    display: flex;
-    flex-direction: column;
+    background: #fff; width: 88%; max-width: 380px; border-radius: 22px; padding: 22px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.3); max-height: 85vh; display: flex; flex-direction: column;
 }
+.modal-body { overflow-y: auto; flex-grow: 1; padding-right: 4px; font-size: 0.95rem; }
+.modal-footer { margin-top: 15px; flex-shrink: 0; }
+.modal-btn { width: 100%; padding: 14px; background: var(--primary); color: #fff; border: none; border-radius: 12px; font-weight: bold; font-size: 1rem; cursor: pointer; }
 
-#modal-title {
-    margin-top: 0;
-    margin-bottom: 15px;
-    flex-shrink: 0; /* 標題不縮水 */
-}
-
-.modal-body { 
-    margin: 0; 
-    text-align: left; 
-    font-size: 0.95rem; 
-    line-height: 1.6; 
-    color: #444; 
-    
-    /* 核心修復：讓 body 區域負責滾動 */
-    overflow-y: auto; 
-    flex-grow: 1; 
-    padding-right: 5px; /* 預留捲軸空間 */
-}
-
-/* 詳情列表樣式：移除原有的 max-height，讓外層的 modal-body 負責滾動 */
-.details-section { 
-    padding-bottom: 10px; 
-}
-
-.modal-footer {
-    margin-top: 20px;
-    flex-shrink: 0; /* 按鈕不縮水，固定在底部 */
-}
-
-.modal-btn { 
-    width: 100%; padding: 16px; background: var(--primary); color: #fff; 
-    border: none; border-radius: 12px; font-weight: bold; font-size: 1.1rem; cursor: pointer; 
-}
-
-.buff-box { background: #fff9db; border-radius: 12px; padding: 18px; border-left: 6px solid var(--warning); margin: 18px 0; font-size: 0.95rem; color: #664d03; line-height: 1.5; }
-
-/* 總結算面板專屬樣式 */
-.summary-box { background: #f0f7ff; border: 2px solid var(--primary); border-radius: 15px; padding: 20px; margin-bottom: 25px; }
-.summary-grid { display: flex; justify-content: space-between; gap: 15px; }
-.summary-item { flex: 1; background: #fff; border-radius: 10px; padding: 15px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
-.summary-item span { font-size: 0.85rem; color: var(--text-sub); display: block; margin-bottom: 8px; font-weight: bold; }
-.dice-collection { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
-.dice-badge { padding: 6px 10px; border-radius: 8px; font-weight: bold; font-size: 1rem; color: #fff; }
+.buff-box { background: #fff9db; border-radius: 12px; padding: 14px; border-left: 5px solid var(--warning); margin: 15px 0; font-size: 0.9rem; color: #664d03; }
+.summary-box { background: #f0f7ff; border: 2px solid var(--primary); border-radius: 14px; padding: 16px; margin-bottom: 20px; }
+.summary-grid { display: flex; justify-content: space-between; gap: 12px; }
+.summary-item { flex: 1; background: #fff; border-radius: 10px; padding: 12px; text-align: center; }
+.summary-item span { font-size: 0.8rem; color: var(--text-sub); display: block; margin-bottom: 6px; font-weight: bold; }
+.dice-collection { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+.dice-badge { padding: 4px 8px; border-radius: 6px; font-weight: bold; font-size: 0.9rem; color: #fff; }
 .dice-badge.d6 { background: #87d499; }
 .dice-badge.d3 { background: #d9b789; }
-
-.rep-value { font-size: 1.8rem; font-weight: 900; }
+.rep-value { font-size: 1.6rem; font-weight: 900; }
 .rep-value.success { color: var(--success); }
 .rep-value.danger { color: var(--danger); }
-.extra-buff { margin-top: 15px; padding-top: 15px; border-top: 1px dashed #ccc; font-size: 0.95rem; font-weight: bold; color: var(--primary); }
+.extra-buff { margin-top: 12px; padding-top: 12px; border-top: 1px dashed #ccc; font-size: 0.9rem; font-weight: bold; color: var(--primary); }
 
-.details-section { max-height: 45vh; overflow-y: auto; padding-right: 5px; }
-.result-item { 
-    background: #fff; 
-    border: 1px solid var(--border); 
-    border-radius: 12px; 
-    padding: 18px; /* 稍微增加內距讓卡片看起來更大器 */
-    margin-bottom: 12px; 
-    box-shadow: 0 2px 8px rgba(0,0,0,0.02); /* 加入微弱陰影區隔 */
-}
-
-.res-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 1.1rem; }
-.badge { padding: 4px 10px; border-radius: 12px; font-size: 0.8rem; font-weight: bold; color: #fff; }
+.result-item { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 10px; }
+.res-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 1rem; }
+.badge { padding: 3px 8px; border-radius: 10px; font-size: 0.75rem; font-weight: bold; color: #fff; }
 .badge.green { background: var(--success); }
 .badge.orange { background: var(--warning); }
 .badge.red { background: var(--danger); }
 .badge.grey { background: #adb5bd; }
-.res-outcome { font-size: 1rem; margin-bottom: 8px; }
-.res-hint { font-size: 0.9rem; color: #555; background: #f8f9fa; padding: 10px; border-radius: 8px; line-height: 1.5; }
-.dice-tag { background: #e9ecef; padding: 3px 8px; border-radius: 6px; border: 1px solid #ced4da; color: #000; }
-
-.number-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 15px; }
+.res-hint { font-size: 0.85rem; color: #555; background: #f8f9fa; padding: 8px; border-radius: 6px; margin-top: 6px; }
+.dice-tag { background: #eee; padding: 2px 6px; border-radius: 4px; font-weight: bold; }

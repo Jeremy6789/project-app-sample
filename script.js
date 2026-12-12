@@ -1,5 +1,5 @@
 // ==========================================
-// 1. 代碼映射與資料庫 (V4.0 正式版)
+// 1. 代碼映射與資料庫
 // ==========================================
 const TASK_CODES = { "58291": 1, "10473": 2, "72945": 3, "31628": 4, "94052": 5, "48137": 6, "25760": 7, "63914": 8, "82405": 9, "17539": 10 };
 const ADMIN_CODES = { "88214": 1, "30592": 2, "41763": 3, "94401": 4, "15638": 5, "74025": 6, "62917": 7, "20384": 8, "53176": 9, "49820": 10 };
@@ -31,16 +31,17 @@ const ADMINS = {
 };
 
 // ==========================================
-// 2. 狀態管理與頁面控制 (修正相機鎖)
+// 2. 狀態管理
 // ==========================================
 let gameData = { 
     taskCount: 0, 
     currentTask: null, 
     currentTaskId: 0, 
     selectedEmployees: [], 
-    scanner: null, 
     scannerType: "",
-    isScanningLocked: false // 關鍵：防止掃描重複觸發的鎖
+    videoStream: null,
+    scanTimer: null,
+    isScanningLocked: false
 };
 
 function showPage(id) {
@@ -48,102 +49,129 @@ function showPage(id) {
     const target = document.getElementById('page-' + id);
     if(target) target.style.display = 'block';
     
-    // 清理輸入框內容
     if(id === 'task-select') document.getElementById('task-code-input').value = "";
     if(id === 'admin-select') document.getElementById('admin-code-input').value = "";
     window.scrollTo(0,0);
 }
 
 // ==========================================
-// 3. 掃描與輸入驗證 (高相容性全域掃描版 + 移除所有 Alert)
+// 3. 極速原生效能 QR 掃描模組 (降採樣 + 高幀率)
 // ==========================================
 async function startFlow(type) {
     gameData.scannerType = type;
     gameData.isScanningLocked = false;
-    const readerId = type === 'task' ? 'task-reader' : 'admin-reader';
     showPage(type + '-select');
 
-    // 1. 安全重置舊相機
-    if (gameData.scanner) {
-        try {
-            if (gameData.scanner.isScanning) {
-                await gameData.scanner.stop();
+    const video = document.getElementById(type + '-video');
+    const canvas = document.getElementById(type + '-canvas');
+    const statusText = document.getElementById(type + '-scan-status');
+
+    statusText.innerText = "📷 正在連線鏡頭...";
+    statusText.style.color = "var(--primary)";
+
+    // 關閉舊串流
+    stopCameraStream();
+
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+                facingMode: "environment",
+                width: { ideal: 1280 },
+                height: { ideal: 720 }
             }
-            gameData.scanner.clear();
-        } catch (e) {
-            // 靜默處理
-        }
+        });
+
+        gameData.videoStream = stream;
+        video.srcObject = stream;
+        video.setAttribute("playsinline", "true");
+        video.muted = true;
+        
+        await video.play();
+
+        statusText.innerText = "🔍 請對準卡牌 QR Code";
+
+        // 每 80ms 取樣一次 (約 12fps)，兼顧辨識速度且手機不發燙
+        gameData.scanTimer = setInterval(() => {
+            scanVideoFrame(video, canvas, statusText);
+        }, 80);
+
+    } catch (err) {
+        console.error("相機異常:", err);
+        statusText.innerText = "⚠️ 無法開啟相機，請直接輸入下方 5 碼";
+        statusText.style.color = "var(--danger)";
     }
-
-    // 2. 延遲 150ms 啟動，確保頁面 display:block 已經完全渲染，防止尺寸為 0
-    setTimeout(async () => {
-        try {
-            gameData.scanner = new Html5Qrcode(readerId);
-
-            const config = { 
-                fps: 15,
-                // 不設定 qrbox，使用「全畫面」解碼，避免因框線計算錯誤導致完全掃不到
-                aspectRatio: 1.0
-            };
-
-            await gameData.scanner.start(
-                { facingMode: "environment" }, 
-                config, 
-                (decodedText) => {
-                    if (gameData.isScanningLocked) return;
-                    gameData.isScanningLocked = true;
-
-                    if (navigator.vibrate) navigator.vibrate(50);
-
-                    gameData.scanner.stop().then(() => {
-                        handleUniversalInput(decodedText);
-                    }).catch(() => {
-                        handleUniversalInput(decodedText);
-                    });
-                }, 
-                () => {
-                    // 掃不到時保持靜默
-                }
-            );
-        } catch (err) {
-            console.warn("相機啟動失敗:", err);
-            // 失敗直接靜默，讓使用者可用下方的手動輸入框
-        }
-    }, 150);
 }
 
-async function stopScanner() {
-    if (gameData.scanner) {
-        try {
-            if (gameData.scanner.isScanning) {
-                await gameData.scanner.stop();
-            }
-            gameData.scanner.clear();
-        } catch (e) {
-            console.warn(e);
-        }
+function scanVideoFrame(video, canvas, statusText) {
+    if (gameData.isScanningLocked || !gameData.videoStream) return;
+    if (video.videoWidth === 0 || video.videoHeight === 0) return;
+
+    // 【核心優化】：縮小取樣尺寸至寬度 480，大幅提高對比度與解碼速度
+    const scale = Math.min(1, 480 / video.videoWidth);
+    const canvasWidth = Math.floor(video.videoWidth * scale);
+    const canvasHeight = Math.floor(video.videoHeight * scale);
+
+    canvas.width = canvasWidth;
+    canvas.height = canvasHeight;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(video, 0, 0, canvasWidth, canvasHeight);
+
+    const imgData = ctx.getImageData(0, 0, canvasWidth, canvasHeight);
+    
+    // jsQR 解碼
+    const code = jsQR(imgData.data, imgData.width, imgData.height, {
+        inversionAttempts: "dontInvert"
+    });
+
+    if (code && code.data) {
+        gameData.isScanningLocked = true;
+        if (navigator.vibrate) navigator.vibrate(50);
+
+        statusText.innerText = `🎯 掃描成功！跳轉中...`;
+        statusText.style.color = "var(--success)";
+
+        // 停止掃描
+        stopCameraStream();
+
+        // 立即跳轉
+        handleUniversalInput(code.data);
     }
+}
+
+function stopCameraStream() {
+    if (gameData.scanTimer) {
+        clearInterval(gameData.scanTimer);
+        gameData.scanTimer = null;
+    }
+    if (gameData.videoStream) {
+        gameData.videoStream.getTracks().forEach(track => track.stop());
+        gameData.videoStream = null;
+    }
+}
+
+function stopCameraAndGoHome() {
+    stopCameraStream();
     showPage('home');
 }
 
 function handleUniversalInput(input) {
-    if (!input) {
-        gameData.isScanningLocked = false;
-        return;
-    }
+    if (!input) return;
+    const raw = input.toString().trim();
     
-    const rawStr = input.toString().trim();
-
-    // 強化抓取：如果 QR Code 包含網址，自動抓取其中的 5 碼連續數字
-    const match5 = rawStr.match(/\d{5}/);
-    const cleanCode = match5 ? match5[0] : rawStr.replace(/\D/g, '');
+    // 智慧過濾：自動抓取 5 碼連續數字
+    const match5 = raw.match(/\d{5}/);
+    const cleanCode = match5 ? match5[0] : raw.replace(/\D/g, '');
 
     if (gameData.scannerType === 'task') {
         const id = TASK_CODES[cleanCode];
         if (id) {
             loadTask(id);
         } else {
-            // 代碼不符合時，不跳 Alert，解鎖讓玩家繼續對準或手動輸入
+            const st = document.getElementById('task-scan-status');
+            if (st) {
+                st.innerText = `❌ 代碼 [${cleanCode}] 不符，請重試`;
+                st.style.color = "var(--danger)";
+            }
             gameData.isScanningLocked = false;
         }
     } else {
@@ -151,7 +179,11 @@ function handleUniversalInput(input) {
         if (id) {
             loadAdmin(id);
         } else {
-            // 代碼不符合時，不跳 Alert，解鎖讓玩家繼續對準或手動輸入
+            const st = document.getElementById('admin-scan-status');
+            if (st) {
+                st.innerText = `❌ 代碼 [${cleanCode}] 不符，請重試`;
+                st.style.color = "var(--danger)";
+            }
             gameData.isScanningLocked = false;
         }
     }
@@ -163,14 +195,13 @@ function validateTaskCode() {
 function validateAdminCode() { 
     handleUniversalInput(document.getElementById('admin-code-input').value); 
 }
+
 // ==========================================
 // 4. 全局任務流程
 // ==========================================
 function loadTask(id) {
     gameData.currentTaskId = id;
     gameData.currentTask = TASKS[id];
-
-
 
     document.getElementById('task-info-header').innerHTML = `
         <h2 style="margin:0;">任務 ${id}：${gameData.currentTask.name}</h2>
@@ -192,18 +223,16 @@ function toggleStyleState(btn) {
     const isTask5 = gameData.currentTask.isTask5;
 
     if (isTask5) {
-        // 任務 5 限制：僅能使用一張
         if (btn.classList.contains('correct')) {
             btn.classList.remove('correct'); btn.classList.add('wrong');
         } else if (btn.classList.contains('wrong')) {
             btn.classList.remove('wrong');
         } else {
             const otherActive = parentRow.querySelector('.style-btn.correct, .style-btn.wrong');
-            if (otherActive) { alert("任務 5 限制：每位員工限用 1 張維度卡！"); return; }
+            if (otherActive) { return alert("任務 5 限制：每位員工限用 1 張維度卡！"); }
             btn.classList.add('correct');
         }
     } else {
-        // 一般三態切換
         if (!btn.classList.contains('correct') && !btn.classList.contains('wrong')) btn.classList.add('correct');
         else if (btn.classList.contains('correct')) { btn.classList.remove('correct'); btn.classList.add('wrong'); }
         else btn.classList.remove('wrong');
@@ -218,7 +247,7 @@ function goToTaskStep2() {
     if(gameData.currentTask.limitOne && gameData.selectedEmployees.length > 1) return alert("⚠️ 任務 8 限制：本回合僅能指派一名員工上場！");
 
     const grid = document.getElementById('diagnosis-grid');
-    grid.innerHTML = ""; // 移除多餘的提示文字，讓介面更簡潔
+    grid.innerHTML = "";
 
     gameData.selectedEmployees.forEach(d => {
         const ans = gameData.currentTask.answers['D'+d];
@@ -226,24 +255,21 @@ function goToTaskStep2() {
             <div class="diagnosis-row">
                 <span class="d-label">對 D${d} 員工 (正確應為 S${d})：</span>
                 <div class="btn-group">
-                    <button class="style-btn" onclick="toggleStyleState(this, ${d})">${ans[0]}</button>
-                    <!-- 任務 5 限制僅能用一張 -->
-                    ${gameData.currentTask.onlyHalf ? '' : `<button class="style-btn" onclick="toggleStyleState(this, ${d})">${ans[1]}</button>`}
+                    <button class="style-btn" onclick="toggleStyleState(this)">${ans[0]}</button>
+                    <button class="style-btn" onclick="toggleStyleState(this)">${ans[1]}</button>
                 </div>
             </div>`;
     });
 
     const step2Extra = document.getElementById('step2-extra-action');
-    step2Extra.innerHTML = (gameData.currentTaskId === 7) ? `<button class="ghost-btn" style="color:var(--primary); border-style:solid; border-width:2px;" onclick="nextRound(false, true)">放棄領導 (聲望 +1)</button>` : "";
+    step2Extra.innerHTML = (gameData.currentTaskId === 7) ? `<button class="ghost-btn" style="color:var(--primary); border-style:solid;" onclick="nextRound(false, true)">放棄領導 (聲望 +1)</button>` : "";
     showPage('task-step2');
 }
 
 function resolveTask() {
-    let misalignedAny = false;
     let d3BuffForTask3 = false;
     const tid = gameData.currentTaskId;
 
-    // 移除了 totalD8
     let totalD3 = 0, totalD6 = 0, repChange = 0;
     let hasD6Times2 = false, hasD6Plus2 = false;
 
@@ -260,7 +286,6 @@ function resolveTask() {
         if (tid === 3 && (correctCount >= 1 && wrongCount === 0)) d3BuffForTask3 = true;
 
         if (totalPlayed === 0) {
-            // 修正：未出牌不扣聲望，僅無產出
             detailsLog += `
                 <div class='result-item'>
                     <div class='res-header'><strong>D${dLevel} 員工：</strong><span class='badge grey'>未出牌</span></div>
@@ -274,7 +299,6 @@ function resolveTask() {
                     <div class='res-outcome'>➔ 無產出，<b class='danger'>聲望 -${penalty}</b></div>
                     <div class='res-hint'><b>應採取的正確行為：</b>${ansData[2]}</div>
                 </div>`;
-            misalignedAny = true;
             repChange -= penalty;
         } else if (correctCount === 2) {
             let rep = (tid === 2) ? 2 : 1;
@@ -307,7 +331,6 @@ function resolveTask() {
     });
     detailsLog += "</div>";
 
-    // === 全局獎勵結算 ===
     let extraLog = "";
     if (tid === 1 && gameData.selectedEmployees.length > 1) {
         repChange += 1;
@@ -319,17 +342,16 @@ function resolveTask() {
     }
     if (tid === 6) extraLog += `<div class='extra-buff'>🎁 任務 6 獎勵：領取 1 張管理祕訣卡</div>`;
 
-    // === 組合總結算面版 (修正骰子顯示順序) ===
     let summaryHtml = `
         <div class="summary-box">
-            <h3 style="margin:0 0 10px 0; color:#333; text-align:center;">🏆 本回合總結算</h3>
+            <h3 style="margin:0 0 10px 0; text-align:center;">🏆 本回合總結算</h3>
             <div class="summary-grid">
                 <div class="summary-item">
                     <span>獲得骰子</span>
                     <div class="dice-collection">
                         ${totalD6 > 0 ? `<span class="dice-badge d6">d6 x ${totalD6} ${hasD6Times2 ? '(點數x2)' : (hasD6Plus2 ? '(步數+2)' : '')}</span>` : ''}
                         ${totalD3 > 0 ? `<span class="dice-badge d3">d3 x ${totalD3}</span>` : ''}
-                        ${(totalD6===0 && totalD3===0) ? '<span style="color:#999; font-size:0.9rem;">無產出</span>' : ''}
+                        ${(totalD6===0 && totalD3===0) ? '<span style="color:#999; font-size:0.85rem;">無產出</span>' : ''}
                     </div>
                 </div>
                 <div class="summary-item">
@@ -347,7 +369,7 @@ function resolveTask() {
 }
 
 // ==========================================
-// 5. 行政挑戰判定 (紅綠框單選改選)
+// 5. 行政挑戰判定
 // ==========================================
 function loadAdmin(id) {
     gameData.currentAdmin = ADMINS[id];
@@ -366,11 +388,11 @@ function revealAdmin(btn, guess) {
     if (guess !== correctD) btn.classList.add('btn-wrong');
     const res = document.getElementById('admin-result');
     res.style.display = 'block';
-    res.innerHTML = `<div style="font-weight:bold; font-size:1.2rem; color:${guess === correctD ? 'var(--success)' : 'var(--danger)'}">${guess === correctD ? '🎯 診斷正確！聲望 +2' : '❌ 診斷有誤'}</div><div style="background:#fff; padding:15px; border-radius:10px; border:1px solid #ddd; font-size:0.95rem; margin-top:10px; text-align:left;"><b>管理行為舉例：</b>${gameData.currentAdmin.ex}</div>`;
+    res.innerHTML = `<div style="font-weight:bold; font-size:1.15rem; color:${guess === correctD ? 'var(--success)' : 'var(--danger)'}">${guess === correctD ? '🎯 診斷正確！聲望 +2' : '❌ 診斷有誤'}</div><div style="background:#fff; padding:12px; border-radius:10px; border:1px solid #ddd; font-size:0.9rem; margin-top:8px; text-align:left;"><b>管理行為舉例：</b>${gameData.currentAdmin.ex}</div>`;
 }
 
 // ==========================================
-// 6. 通用控制與計數
+// 6. 輪迴控制與彈窗
 // ==========================================
 function nextRound(skip = false, task7 = false) {
     gameData.taskCount++;
@@ -378,12 +400,11 @@ function nextRound(skip = false, task7 = false) {
     if (task7) {
         openModal("✨ 任務特效結算", "您選擇不派遣員工。年度進度已推進，請聲望直接 +1 點。");
     } else if (skip) {
-        // 修正：移除聲望 +1，僅保留管理祕訣卡紅利
-        openModal("🧘 管理沉澱期", "本回合無人可派。獲得團隊自動運轉紅利：<br><br><b style='color:var(--primary); font-size:1.1rem;'>● 獲得 1 張免費管理祕訣卡</b>");
+        openModal("🧘 管理沉澱期", "本回合無人可派。獲得團隊自動運轉紅利：<br><br><b style='color:var(--primary);'>● 獲得 1 張免費管理祕訣卡</b>");
     }
 
     if (gameData.taskCount > 0 && gameData.taskCount % 3 === 0) {
-        setTimeout(() => openModal("🌊 組織活水", "強制換血時間到！請全場玩家更換一名員工卡。"), 500);
+        setTimeout(() => openModal("🌊 組織活水", "強制換血時間到！請全場玩家更換一名員工卡。"), 400);
     }
     showPage('home');
 }
@@ -395,11 +416,3 @@ function openModal(t, b, cb) {
     document.getElementById('app-modal').style.display = 'flex';
 }
 function closeModal() { document.getElementById('app-modal').style.display = 'none'; }
-
-// 初始化按鈕
-window.onload = () => {
-    const tg = document.getElementById('task-grid');
-    for(let i=1; i<=10; i++) tg.innerHTML += `<button class="num-btn" onclick="loadTask(${i})">${i}</button>`;
-    const ag = document.getElementById('admin-grid');
-    for(let i=1; i<=10; i++) ag.innerHTML += `<button class="num-btn" onclick="loadAdmin(${i})">${i}</button>`;
-};
