@@ -106,7 +106,7 @@ function scanVideoFrame(video, canvas, statusText) {
     if (gameData.isScanningLocked || !gameData.videoStream) return;
     if (video.videoWidth === 0 || video.videoHeight === 0) return;
 
-    // 【核心優化】：縮小取樣尺寸至寬度 480，大幅提高對比度與解碼速度
+    // 縮小取樣尺寸至寬度 480，提高運算速度
     const scale = Math.min(1, 480 / video.videoWidth);
     const canvasWidth = Math.floor(video.videoWidth * scale);
     const canvasHeight = Math.floor(video.videoHeight * scale);
@@ -118,9 +118,9 @@ function scanVideoFrame(video, canvas, statusText) {
 
     const imgData = ctx.getImageData(0, 0, canvasWidth, canvasHeight);
     
-    // jsQR 解碼
+    // 【最核心修正】：開啟 attemptBoth，黑碼、白碼（反色）兩種通通都能掃！
     const code = jsQR(imgData.data, imgData.width, imgData.height, {
-        inversionAttempts: "dontInvert"
+        inversionAttempts: "attemptBoth" 
     });
 
     if (code && code.data) {
@@ -130,7 +130,7 @@ function scanVideoFrame(video, canvas, statusText) {
         statusText.innerText = `🎯 掃描成功！跳轉中...`;
         statusText.style.color = "var(--success)";
 
-        // 停止掃描
+        // 停止相機
         stopCameraStream();
 
         // 立即跳轉
