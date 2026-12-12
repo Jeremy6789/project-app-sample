@@ -31,9 +31,17 @@ const ADMINS = {
 };
 
 // ==========================================
-// 2. 狀態管理與頁面控制
+// 2. 狀態管理與頁面控制 (修正相機鎖)
 // ==========================================
-let gameData = { taskCount: 0, currentTask: null, currentTaskId: 0, selectedEmployees: [], scanner: null, scannerType: "" };
+let gameData = { 
+    taskCount: 0, 
+    currentTask: null, 
+    currentTaskId: 0, 
+    selectedEmployees: [], 
+    scanner: null, 
+    scannerType: "",
+    isScanningLocked: false // 關鍵：防止掃描重複觸發的鎖
+};
 
 function showPage(id) {
     document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
@@ -47,42 +55,114 @@ function showPage(id) {
 }
 
 // ==========================================
-// 3. 掃描與輸入驗證
+// 3. 掃描與輸入驗證 (高相容性全域掃描版 + 移除所有 Alert)
 // ==========================================
-function startFlow(type) {
+async function startFlow(type) {
     gameData.scannerType = type;
+    gameData.isScanningLocked = false;
     const readerId = type === 'task' ? 'task-reader' : 'admin-reader';
     showPage(type + '-select');
 
-    if (gameData.scanner) gameData.scanner.clear();
-    gameData.scanner = new Html5Qrcode(readerId);
-    
-    // 移除 qrbox 以達到全螢幕掃描效果
-    gameData.scanner.start({ facingMode: "environment" }, { fps: 10 }, (decodedText) => {
-        gameData.scanner.stop().then(() => { handleUniversalInput(decodedText); });
-    }, () => {}).catch(err => console.error("相機錯誤"));
+    // 1. 安全重置舊相機
+    if (gameData.scanner) {
+        try {
+            if (gameData.scanner.isScanning) {
+                await gameData.scanner.stop();
+            }
+            gameData.scanner.clear();
+        } catch (e) {
+            // 靜默處理
+        }
+    }
+
+    // 2. 延遲 150ms 啟動，確保頁面 display:block 已經完全渲染，防止尺寸為 0
+    setTimeout(async () => {
+        try {
+            gameData.scanner = new Html5Qrcode(readerId);
+
+            const config = { 
+                fps: 15,
+                // 不設定 qrbox，使用「全畫面」解碼，避免因框線計算錯誤導致完全掃不到
+                aspectRatio: 1.0
+            };
+
+            await gameData.scanner.start(
+                { facingMode: "environment" }, 
+                config, 
+                (decodedText) => {
+                    if (gameData.isScanningLocked) return;
+                    gameData.isScanningLocked = true;
+
+                    if (navigator.vibrate) navigator.vibrate(50);
+
+                    gameData.scanner.stop().then(() => {
+                        handleUniversalInput(decodedText);
+                    }).catch(() => {
+                        handleUniversalInput(decodedText);
+                    });
+                }, 
+                () => {
+                    // 掃不到時保持靜默
+                }
+            );
+        } catch (err) {
+            console.warn("相機啟動失敗:", err);
+            // 失敗直接靜默，讓使用者可用下方的手動輸入框
+        }
+    }, 150);
 }
 
-function stopScanner() {
-    if (gameData.scanner && gameData.scanner.isScanning) {
-        gameData.scanner.stop().then(() => { gameData.scanner.clear(); showPage('home'); });
-    } else { showPage('home'); }
+async function stopScanner() {
+    if (gameData.scanner) {
+        try {
+            if (gameData.scanner.isScanning) {
+                await gameData.scanner.stop();
+            }
+            gameData.scanner.clear();
+        } catch (e) {
+            console.warn(e);
+        }
+    }
+    showPage('home');
 }
 
 function handleUniversalInput(input) {
-    const code = input.trim();
+    if (!input) {
+        gameData.isScanningLocked = false;
+        return;
+    }
+    
+    const rawStr = input.toString().trim();
+
+    // 強化抓取：如果 QR Code 包含網址，自動抓取其中的 5 碼連續數字
+    const match5 = rawStr.match(/\d{5}/);
+    const cleanCode = match5 ? match5[0] : rawStr.replace(/\D/g, '');
+
     if (gameData.scannerType === 'task') {
-        const id = TASK_CODES[code];
-        if (id) loadTask(id); else alert("任務代碼錯誤");
+        const id = TASK_CODES[cleanCode];
+        if (id) {
+            loadTask(id);
+        } else {
+            // 代碼不符合時，不跳 Alert，解鎖讓玩家繼續對準或手動輸入
+            gameData.isScanningLocked = false;
+        }
     } else {
-        const id = ADMIN_CODES[code];
-        if (id) loadAdmin(id); else alert("行政代碼錯誤");
+        const id = ADMIN_CODES[cleanCode];
+        if (id) {
+            loadAdmin(id);
+        } else {
+            // 代碼不符合時，不跳 Alert，解鎖讓玩家繼續對準或手動輸入
+            gameData.isScanningLocked = false;
+        }
     }
 }
 
-function validateTaskCode() { handleUniversalInput(document.getElementById('task-code-input').value); }
-function validateAdminCode() { handleUniversalInput(document.getElementById('admin-code-input').value); }
-
+function validateTaskCode() { 
+    handleUniversalInput(document.getElementById('task-code-input').value); 
+}
+function validateAdminCode() { 
+    handleUniversalInput(document.getElementById('admin-code-input').value); 
+}
 // ==========================================
 // 4. 全局任務流程
 // ==========================================
